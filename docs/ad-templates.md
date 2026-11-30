@@ -55,19 +55,16 @@ printf 'Our team is ready.\n' > /app/banner.txt
 
 ## Hosted + ZIP
 
-The ZIP package uses `FROM rsctf-starter` so the isolated worker can use the same
-approved offline base as the original image. For a local organizer build, supply
-the pinned Python base through a named Docker Buildx context from the new package:
+The starter Dockerfile pins its Python base for CI and the initial build from
+Repository Bindings. For a local build, run this from the new package:
 
 ```sh
-base=python:3.12-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89
-docker buildx build --platform linux/amd64 --load --tag ad-zip-starter:local \
-  --build-context "rsctf-starter=docker-image://docker.io/library/$base" src
+docker buildx build --platform linux/amd64 --load --tag ad-zip-starter:local src
 ```
 
-Build and publish the original image from this same context for RSCTF, and set
-`container.containerImage` to its immutable registry reference. Configure the
-ZIP build worker with the matching approved OCI base. Then follow the
+Configure the ZIP build worker with the approved Linux amd64 OCI base matching
+the Python image pinned in the Dockerfile. The worker supplies that image as its
+`rsctf-starter` build context. Then follow the
 [starter ZIP upload and team revision steps](hosted-ad-zip.md). Edit `banner.txt`
-in the downloaded starter to check that the uploaded revision changes the banner
+in your copy of the starter to check that the uploaded revision changes the banner
 after the new image is deployed.

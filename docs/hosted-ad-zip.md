@@ -5,27 +5,22 @@ See [Hosted + ZIP](ad-templates.md#hosted--zip) for building its original servic
 ZIP patching uses `type: AttackDefense` and `ad.selfHosted: false`.
 BYOC teams apply patches on their own hosts.
 
-## Register from YAML
+## Configure ZIP patching
 
-On an RSCTF version that supports automatic ZIP generation, set the starter to
-the committed service source:
+Import this hosted A&D challenge through a trusted **Repository Binding** before kickoff.
 
 ```yaml
 ad:
   selfHosted: false
-  starterZip: src
+  zipPatch: true
+  allowStarterDownload: false
 ```
 
-On a trusted Repository Binding scan before kickoff, RSCTF makes the ZIP from
-`src/` and pairs it with the original build. Keep `Dockerfile` directly inside
-`src/`. The entire archived source is downloadable by teams. Keep organizer
-files outside that directory.
+- `zipPatch` lets teams preview, save, build, and deploy revisions from a ZIP.
+- `allowStarterDownload` lets teams download the original source and SSH recovery ZIPs during the event. Set it to `true` to distribute that source through the Toolkit.
 
-For a separately reviewed archive, set `starterZip: starter.zip` and commit the
-ZIP beside the manifest. To replace a saved starter before kickoff, use **Team
-patching**.
-
-On earlier RSCTF versions, use the challenge editor to register the archive.
+RSCTF packages the committed `src/` directory when either option is enabled. Put
+the Dockerfile directly in `src/`. Keep organizer files outside that directory.
 
 ## Prepare the starter ZIP
 
@@ -36,7 +31,8 @@ On earlier RSCTF versions, use the challenge editor to register the archive.
    intend to distribute to teams.
 3. In **Admin → Games → Challenges → Team patching**, choose **Starter ZIP for team
    patches**, upload the ZIP, and click **Save starter ZIP** before kickoff. Verify
-   the starter is paired with the correct original image.
+   the starter is paired with the correct original image. Set the two access
+   switches on the saved starter.
 
 For example, from the repository root you can archive a reviewed, committed
 `src/` directory directly. Set the path to your challenge and use the revision
@@ -58,8 +54,8 @@ git archive --format=zip --output=starter.zip "$revision:$service"
 ## Rehearse the team flow
 
 In a hidden event, sign in as a team member and open **A&D Toolkit → Patch your
-service**. Download the starter, edit a file, then upload the revised ZIP and use
-**Compare files**. **Save private revision** records the source. Deployment is a
+service**. Edit the supplied starter, upload the revised ZIP, and use **Compare
+files**. **Save private revision** records the source. Deployment is a
 separate step that uses a built revision.
 
 Use `rsctf challenge patch-preview starter.zip candidate.zip` to review paths and

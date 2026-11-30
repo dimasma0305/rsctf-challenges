@@ -2,7 +2,7 @@
 name: 'Hosted A&D ZIP rehearsal'
 author: 'Your team'
 description: |
-  Download the starter, edit the banner, and submit your team's revised ZIP.
+  Edit the banner in your copy of the service source and submit your team's revised ZIP.
 type: AttackDefense
 category: Pwn
 disableBloodBonus: true
@@ -13,5 +13,5 @@ container:
 ad:
   allowEgress: false
   selfHosted: false
-  # Requires an RSCTF version that supports automatic ZIP generation from src/.
-  starterZip: src
+  zipPatch: true
+  allowStarterDownload: false

@@ -244,6 +244,8 @@ Dockerfile health checks; validate those runtimes through their actual backend t
 | `allowSelfReset` | `true` | Player reset for managed A&D; unavailable for BYOC |
 | `sshRequiresFlag` | `false` | Persisted but not currently enforced by SSH authorization; omit it from runnable templates |
 | `selfHosted` | `false` | `true` selects BYOC and is valid only for `AttackDefense` |
+| `zipPatch` | `false` | Allows ZIP revisions for hosted A&D |
+| `allowStarterDownload` | `false` | Allows eligible hosted A&D teams to download the starter and SSH recovery ZIPs during the game |
 
 Put a `checker/` directory beside every A&D or KotH manifest. Copy the complete
 directory from the closest example: `lib.py` supplies the protocol-neutral
