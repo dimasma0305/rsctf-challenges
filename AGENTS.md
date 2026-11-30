@@ -31,6 +31,9 @@ author documentation and remain beside the manifest. Every package has tracked o
 `solution/README.md` and `solution/solve.py` files. Read `docs/solutions.md` before handling
 them and never expose them to a blind solver.
 
+
+Write guides for the current behavior. Put migration notes in release notes or a changelog.
+
 ## Repository contract
 
 - Keep the single event manifest at `.gzevent` and start examples with `hidden: true`.
