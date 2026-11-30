@@ -1,45 +1,43 @@
-"""Check the banner and round proof using the RSCTF process-checker contract."""
+"""Check the team's banner and round proof through the RSCTF checker contract."""
 
 import hmac
-import os
 import re
 import secrets
 from http.client import HTTPConnection, HTTPException
-from ipaddress import ip_address
+
+from lib import AdContext, Mumble, Offline, checker, run_ad_checker
 
 
-def check():
+def read_endpoint(ctx: AdContext, path: str, limit: int) -> bytes:
+    connection = HTTPConnection(ctx.target_ip, ctx.target_port, timeout=2)
     try:
-        host = str(ip_address(os.environ["RSCTF_TARGET_IP"]))
-        port = int(os.environ["RSCTF_TARGET_PORT"])
-        flag = os.environ["RSCTF_FLAG"].encode("ascii")
-        if not 1 <= port <= 65535 or not re.fullmatch(rb"flag\{[A-Za-z0-9_-]{32}\}", flag):
-            return 3
-    except (KeyError, ValueError):
-        return 3
-
-    nonce = secrets.token_bytes(16)
-    expected = hmac.digest(flag, nonce, "sha256").hex().encode("ascii")
-    connection = HTTPConnection(host, port, timeout=2)
-    try:
-        connection.request("GET", "/")
-        banner = connection.getresponse()
-        if banner.status != 200 or not 0 < len(banner.read(129)) <= 128:
-            return 1
-        connection.request("GET", "/proof/" + nonce.hex())
-        proof = connection.getresponse()
-        if proof.status != 200 or not hmac.compare_digest(proof.read(65), expected):
-            return 1
-    except (OSError, HTTPException):
-        return 2
+        connection.request("GET", path)
+        response = connection.getresponse()
+        if response.status != 200:
+            raise Mumble("the service did not return HTTP 200")
+        return response.read(limit)
+    except (OSError, HTTPException) as error:
+        raise Offline("the service did not provide a complete response") from error
     finally:
         connection.close()
-    return 0
+
+
+@checker
+def banner(ctx: AdContext) -> None:
+    if not 0 < len(read_endpoint(ctx, "/", 129)) <= 128:
+        raise Mumble("the banner is empty or too large")
+
+
+@checker
+def round_proof(ctx: AdContext) -> None:
+    flag = ctx.flag.encode("ascii")
+    if not re.fullmatch(rb"flag\{[A-Za-z0-9_-]{32}\}", flag):
+        raise ValueError("invalid round flag format")
+    nonce = secrets.token_bytes(16)
+    expected = hmac.digest(flag, nonce, "sha256").hex().encode("ascii")
+    if not hmac.compare_digest(read_endpoint(ctx, "/proof/" + nonce.hex(), 65), expected):
+        raise Mumble("the service did not prove the current round flag")
 
 
 if __name__ == "__main__":
-    try:
-        result = check()
-    except Exception:
-        result = 3
-    raise SystemExit(result)
+    raise SystemExit(run_ad_checker())

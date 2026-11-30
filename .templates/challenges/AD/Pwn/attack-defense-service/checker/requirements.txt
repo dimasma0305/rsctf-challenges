@@ -1,0 +1,2 @@
+# This checker uses the Python standard library.
+# Add exact name==version pins here if you add PyPI dependencies.

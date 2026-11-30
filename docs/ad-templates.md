@@ -5,6 +5,10 @@ Python checker. Use them to rehearse how teams patch before substituting your
 competition service. The checker verifies the public banner and the current round's
 flag through a keyed proof. The health check works before the first flag arrives.
 
+Copy the entire `checker/` folder. `run.py` contains the service checks, `lib.py`
+loads the RSCTF context and returns verdicts, and `requirements.txt` lists optional
+PyPI dependencies as exact pins. These starters run with the Python standard library.
+
 | How teams patch | Starter package | Where teams edit |
 | --- | --- | --- |
 | BYOC + SSH | [Self-hosted service](../.templates/challenges/AD/Web/self-hosted-service) | SSH to their own Docker host, then edit the service container |
