@@ -240,7 +240,7 @@ Dockerfile health checks; validate those runtimes through their actual backend t
 | Key | Import default | Behavior |
 | --- | --- | --- |
 | `checkerImage` | absent | Omit it; concrete checker-container references are rejected, while an adjacent `checker/run.py` entry point and its sibling source files are prepared automatically |
-| `allowEgress` | `false` | Controls outbound networking for platform-managed A&D and KotH containers, not checker or BYOC-host egress; this repository sets it to `true` explicitly so copied managed challenges can reach the internet |
+| `allowEgress` | `false` | Docker requires `false` for managed A&D and KotH containers. Checker and BYOC-host networking are independent. Leaderboard reporting requires a working private callback route. |
 | `allowSelfReset` | `true` | Player reset for managed A&D; unavailable for BYOC |
 | `sshRequiresFlag` | `false` | Persisted but not currently enforced by SSH authorization; omit it from runnable templates |
 | `selfHosted` | `false` | `true` selects BYOC and is valid only for `AttackDefense` |
@@ -286,7 +286,7 @@ Use these two A&D examples to compare the hosting modes:
 ```yaml
 # Platform-hosted: rsctf launches one service container per accepted team.
 ad:
-  allowEgress: true
+  allowEgress: false
   allowSelfReset: true
   selfHosted: false
 ```
@@ -301,7 +301,7 @@ For KotH, use only settings that affect the platform-owned hill:
 
 ```yaml
 ad:
-  allowEgress: true
+  allowEgress: false
 ```
 
 The repository manifest does not contain a reporter secret or claim-source switch. For a

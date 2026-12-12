@@ -73,9 +73,8 @@ references merely because they exist.
   existing selection and defaults new challenges to `Standard`. Keep
   `# scoreCurve: Standard` commented out in examples. Follow the manifest reference
   for scoring locks and export.
-- Set `ad.allowEgress: true` for managed A&D and KotH packages in this repository so
-  copied targets can reach the internet. Use `false` only for a deliberate reviewed
-  isolation requirement; it does not control BYOC-host networking.
+- Keep `ad.allowEgress: false` for the Docker-managed A&D and KotH examples.
+  Verify private reporter connectivity separately. BYOC networking is independent.
 - Never commit organizer tokens, managed reporter secrets, production hostnames, database dumps,
   container logs containing flags, live credentials, or unredacted secret evidence.
 - Give every package a tracked organizer `solution/README.md` and small `solution/solve.py`.
