@@ -35,5 +35,5 @@ container:
   exposePort: 8080
 
 ad:
-  # Managed reporting and challenge internet access require outbound networking.
-  allowEgress: true
+  # Leaderboard reporting uses the deployment's private callback route.
+  allowEgress: false

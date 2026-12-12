@@ -61,9 +61,8 @@ Write guides for the current behavior. Put migration notes in release notes or a
   wrapper, discovery helper, or repository-local checker into this repository.
 - Keep A&D/KotH checker transport and assertions in `checker/run.py`; keep the shared
   platform runner in `checker/lib.py`. Copy a complete checker directory.
-- Set `ad.allowEgress: true` in managed A&D and KotH examples so copied challenge
-  containers can reach the internet. Use `false` only for a deliberate reviewed isolation
-  requirement; the field does not control a BYOC host.
+- Keep `ad.allowEgress: false` for Docker-managed A&D and KotH examples.
+  Docker requires isolation. This field does not control a BYOC host.
 - Keep deterministic generator code in `generator/` beside its manifest.
 - Never place a real flag, organizer token, reporter secret, admin JWT, production hostname,
   or unredacted live-secret evidence in committed solutions, screenshots, logs, or fixtures.

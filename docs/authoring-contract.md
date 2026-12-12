@@ -267,9 +267,9 @@ remove inapplicable keys. Do not invent metadata aliases or CI-only fields.
 - Use `flags` only for supported Jeopardy static flag rows. Use `flagTemplate` only for
   dynamic containers. A&D uses its fixed per-round grammar, while KotH uses its
   control-source contract instead of flags.
-- Set `ad.allowEgress: true` for managed A&D and KotH packages so copied targets can reach
-  the internet. Choose `false` only when network isolation is an intentional, rehearsed
-  part of the challenge contract; it does not restrict a BYOC host.
+- Set `ad.allowEgress: false` for Docker-managed A&D and KotH packages.
+  Rehearse the private reporter callback separately for Leaderboard hills.
+  This setting does not restrict a BYOC host.
 - Use a relative `provide` path and keep the target inside the package. This repository
   names `dist` explicitly when a handout exists.
 - Omit `containerImage` when Repository Bindings should build the adjacent
