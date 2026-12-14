@@ -79,8 +79,8 @@ jobs:
           path: ${{ runner.temp }}/event-result.json
           if-no-files-found: ignore
 
-  kubernetes-patch-storage:
-    name: Rehearse Kubernetes team storage and rollback
+  kubernetes-patch-stateless:
+    name: Rehearse stateless Kubernetes patches and rollback
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

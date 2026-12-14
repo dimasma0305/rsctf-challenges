@@ -19,10 +19,10 @@ def docker(*args):
     return subprocess.check_output(["docker", *args], text=True, timeout=180).strip()
 
 
-def start_service(cleanup, image, *storage):
+def start_service(cleanup, image):
     container = docker("run", "-d", "--cap-drop=ALL", "--security-opt=no-new-privileges",
                        "--cpus=1", "--memory=64m", "--pids-limit=32",
-                       *storage, "-p", "127.0.0.1::8080", image)
+                       "-p", "127.0.0.1::8080", image)
     cleanup.callback(docker, "rm", "-fv", container)
     port = int(docker("port", container, "8080/tcp").rsplit(":", 1)[1])
     return container, port
@@ -84,16 +84,12 @@ def check(teams):
                 services[challenge, team] = (container, port, pkg / "checker/run.py")
         deadline = time.monotonic() + 75
         installations = {}
-        volumes = {}
         for key, (container, port, _) in services.items():
             wait_healthy(container, deadline)
             installations[key] = installation_id(port)
             mounts = json.loads(docker("inspect", "--format", "{{json .Mounts}}", container))
-            if len(mounts) != 1 or mounts[0]["Type"] != "volume" or mounts[0]["Destination"] != "/var/lib/rehearsal":
-                raise RuntimeError(f"unexpected default service mounts for challenge/team {key}")
-            volumes[key] = mounts[0]["Name"]
-        if len(set(volumes.values())) != len(services):
-            raise RuntimeError("services shared a Docker data volume")
+            if mounts != []:
+                raise RuntimeError(f"unexpected service mounts for challenge/team {key}")
         if len(set(installations.values())) != len(services):
             raise RuntimeError("services shared an installation ID")
         checks = 0
@@ -126,15 +122,16 @@ def check(teams):
         original = services[1, 1][0]
         docker("stop", "-t", "1", original)
         image = docker("inspect", "--format", "{{.Image}}", original)
-        replacement, port = start_service(cleanup, image, "--mount",
-                                          f"type=volume,source={volumes[1, 1]},target=/var/lib/rehearsal")
+        replacement, port = start_service(cleanup, image)
         wait_healthy(replacement, time.monotonic() + 30)
-        if installation_id(port) != installations[1, 1]:
-            raise RuntimeError("the replacement lost the original team's data")
+        if installation_id(port) in installations.values():
+            raise RuntimeError("the stateless replacement must have a fresh identity")
+        if teams > 1 and installation_id(services[1, 2][1]) != installations[1, 2]:
+            raise RuntimeError("the other team was disturbed")
         docker("exec", replacement, "test", "!", "-s", "/flag")
         print(json.dumps({"teams": teams, "healthyContainers": len(services), "successfulChecks": checks,
                           "expectedFlagMismatches": rejected, "distinctInstallations": len(services),
-                          "distinctDataVolumes": len(set(volumes.values())), "replacementPreservedData": True,
+                          "replacementStartedFresh": True,
                           "liveEditsApplied": 2, "invalidEditsKeptPreviousVersion": 2}))
 
 

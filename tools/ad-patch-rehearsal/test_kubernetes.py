@@ -1,4 +1,4 @@
-"""Exercise team storage and both rollbacks in a disposable single-node Kind cluster."""
+"""Exercise stateless replacements and both rollbacks in a disposable Kind cluster."""
 from contextlib import ExitStack, contextmanager
 import json
 import os
@@ -48,7 +48,7 @@ def build_images(root, name, cleanup):
 
 @contextmanager
 def forwarded(kubectl, team):
-    with subprocess.Popen([*kubectl, "port-forward", "--address=127.0.0.1", f"service/{team}", ":8080"],
+    with subprocess.Popen([*kubectl, "port-forward", "--address=127.0.0.1", f"pod/{team}", ":8080"],
                           stdout=subprocess.PIPE, text=True) as process:
         try:
             if not select.select([process.stdout], [], [], 30)[0]:
@@ -78,15 +78,12 @@ def check(root, cleanup):
             resource["metadata"]["labels"] = labels
         run(*kube, "create", "-f", "-", payload=json.dumps(resource))
 
-    def pod(team, version, persistent=True):
+    def pod(team, version):
         container = {"name": "service", "image": images[version], "imagePullPolicy": "Never",
                      "readinessProbe": {"httpGet": {"path": "/health", "port": 8080}, "periodSeconds": 1},
                      "securityContext": {"runAsNonRoot": True, "runAsUser": 10000, "runAsGroup": 10000,
                                          "allowPrivilegeEscalation": False, "capabilities": {"drop": ["ALL"]}}}
         spec = {"containers": [container], "restartPolicy": "Never", "automountServiceAccountToken": False}
-        if persistent:
-            spec["volumes"] = [{"name": "data", "persistentVolumeClaim": {"claimName": team}}]
-            container["volumeMounts"] = [{"name": "data", "mountPath": "/var/lib/rehearsal"}]
         create("Pod", team, spec, {"team": team})
         run(*kube, "wait", "--for=condition=Ready", f"pod/{team}", "--timeout=75s")
         run(*kube, "exec", team, "--", "sh", "-ec",
@@ -95,78 +92,34 @@ def check(root, cleanup):
     def remove_pod(team):
         run(*kube, "delete", "pod", team, "--wait=true", "--timeout=60s", "--grace-period=1")
 
-    def switch_image(team, previous, target):
-        resource = f"pod/{team}"
-        before = json.loads(run(*kube, "get", resource, "-o", "json"))
-        uid = before["metadata"]["uid"]
-        old_id = before["status"]["containerStatuses"][0]["containerID"]
-        patch = [
-            {"op": "test", "path": "/metadata/uid", "value": uid},
-            {"op": "test", "path": "/spec/containers/0/name", "value": "service"},
-            {"op": "test", "path": "/spec/containers/0/image", "value": images[previous]},
-            {"op": "replace", "path": "/spec/containers/0/image", "value": images[target]},
-        ]
-        run(*kube, "patch", resource, "--type=json", "-p", json.dumps(patch))
-        deadline = time.monotonic() + 90
-        while time.monotonic() < deadline:
-            live = json.loads(run(*kube, "get", resource, "-o", "json"))
-            assert live["metadata"]["uid"] == uid
-            assert live["status"]["podIP"] == before["status"]["podIP"]
-            for container in live["status"].get("containerStatuses", []):
-                if (container["name"] == "service" and container["ready"]
-                        and "running" in container["state"]
-                        and container.get("containerID") and container["containerID"] != old_id):
-                    return
-            time.sleep(1)
-        raise TimeoutError(f"{resource} did not start a ready container for {target}: {live['status']['phase']}")
-
     def deliver(team, flag):
         run(*kube, "exec", "-i", team, "--", "sh", "-ec", "cat > /flag", payload=flag)
+        if run(*kube, "exec", team, "--", "cat", "/flag") != flag:
+            raise AssertionError("current-round write was not confirmed")
 
-    for team in ("team-one", "team-two", "ephemeral"):
+    for team in ("team-one", "team-two"):
         create("Service", team, {"selector": {"team": team}, "ports": [{"port": 8080, "targetPort": 8080}]})
-        if team != "ephemeral":
-            create("PersistentVolumeClaim", team, {"accessModes": ["ReadWriteOnce"],
-                   "resources": {"requests": {"storage": "32Mi"}}})
-
-    # Negative control: an image VOLUME declaration does not retain a team's
-    # SQLite record between two independently created Kubernetes Pods.
-    pod("ephemeral", "starter", persistent=False)
-    with forwarded(kube, "ephemeral") as port:
-        original = installation_id(port)
-    remove_pod("ephemeral")
-    pod("ephemeral", "starter", persistent=False)
-    with forwarded(kube, "ephemeral") as port:
-        second = installation_id(port)
-        assert second != original
-    switch_image("ephemeral", "starter", "patched")
-    with forwarded(kube, "ephemeral") as port:
-        assert installation_id(port) != second, "check image-declared volume retention on this runtime"
-
-    peer_flag = secrets.token_hex(24)
+    peer_flag = f"flag{{{secrets.token_hex(16)}}}"
     pod("team-two", "starter")
     deliver("team-two", peer_flag)
     service = run(*kube, "get", "svc/team-one", "-o", "jsonpath={.metadata.uid}/{.spec.clusterIP}")
-    first_id = None
+    seen = set()
     with forwarded(kube, "team-two") as peer_port:
         peer_id = installation_id(peer_port)
         revisions = ("patched", "patched-v2", "patched", "starter")
-        versions = ("starter", *revisions, *revisions)
-        for step, version in enumerate(versions, 1):
-            if step > 1 + len(revisions):
-                switch_image("team-one", versions[step - 2], version)
-            else:
-                if step > 1:
-                    remove_pod("team-one")
-                pod("team-one", version)
+        for step, version in enumerate(("starter", *revisions), 1):
+            if step > 1:
+                remove_pod("team-one")
+            pod("team-one", version)
             run(*kube, "exec", "team-one", "--", "test", "!", "-s", "/flag")
-            flag = secrets.token_hex(24)
+            flag = f"flag{{{secrets.token_hex(16)}}}"
             deliver("team-one", flag)
             with forwarded(kube, "team-one") as port:
                 current = installation_id(port)
-                first_id = first_id or current
-                assert current == first_id and current != peer_id
-                assert verdict(checker, port, flag, round_number=step) == 0
+                assert current not in seen and current != peer_id
+                seen.add(current)
+                result = verdict(checker, port, flag, round_number=step)
+                assert result == 0, f"team one, step {step}, image {version}, verdict {result}"
                 assert verdict(checker, port, peer_flag, round_number=step) == 1
                 for value in ([], None):
                     req = Request(f"http://127.0.0.1:{port}/evaluate", data=json.dumps(value).encode())
@@ -180,8 +133,8 @@ def check(root, cleanup):
             assert installation_id(peer_port) == peer_id
             assert verdict(checker, peer_port, peer_flag, team_id=2, round_number=step) == 0
             assert run(*kube, "get", "svc/team-one", "-o", "jsonpath={.metadata.uid}/{.spec.clusterIP}") == service
-    print("Unclaimed storage lost the installation ID. Two separate team claims preserved their data, "
-          "fresh flags and Service identity across Pod replacements and in-place image changes.")
+    assert not run(*kube, "get", "pvc", "-o", "name").strip()
+    print("Replacements started fresh. The other team and both Services were unchanged.")
 
 
 if __name__ == "__main__":
