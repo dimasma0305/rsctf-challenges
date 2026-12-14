@@ -46,22 +46,11 @@ Replace the container and download the same revision again during the game.
 Check that both ZIPs contain the team's edited `exercise.py` and that
 `server.py` still matches the starter.
 
-Before activating a revision, record the 32-character response from
-`GET /installation` on each team endpoint. The service stores this identifier
-in SQLite under `/var/lib/rehearsal`. Each team and challenge should have a
-different value. Read it again after activation, a failed build, and each
-rollback. Any change means the replacement lost the team's data. On Docker,
-the image creates a separate volume for this directory on each fresh service.
-On Kubernetes the starter declares the same path in `.rsctf-data-dir`.
-Register the starter before launching the team services on a cluster with
-a default CSI StorageClass that supports `ReadWriteOncePod`. During the
-rehearsal, verify that each replacement mounts its team's original claim
-and receives the current flag separately.
-
-The service Dockerfiles pin the same Python base by digest. For the offline
-patch worker, supply that base as an approved Linux amd64 OCI archive and
-select its manifest digest. The ZIP Dockerfiles reference it as
-`rsctf-starter`. Their remaining instructions match the hosted image.
+Hosted A&D ZIP-patch services are stateless. Keep mutable state in bounded
+memory or recreate it at startup. Record the 32-character response from
+`GET /installation` on each endpoint. It identifies the running process.
+It must change after a replacement, including rollback. A failed build or
+editing a different team’s service must leave it unchanged.
 
 Run `python3 tools/ad-patch-rehearsal/test_rehearsal.py` for a short local
 check of all five starters and repairs. Run
@@ -94,16 +83,9 @@ The deployed revision should list `exercise.py` as modified. The saved-only
 revision and its source contents should stay private. A team in another
 division should not see the deploying team's revision.
 
-### Check Kubernetes storage
+### Check Kubernetes replacement
 
-On a disposable Docker host with Kind v0.32.0 and kubectl, run
-`python3 tools/ad-patch-rehearsal/test_kubernetes.py`. It creates a temporary
-single-node cluster with its own kubeconfig. Each Pod runs as UID and GID
-10000, the RSCTF Kubernetes defaults. The test checks write access to the
-round flag and the registered exercise file after every replacement.
-The order-total fixture loses
-its SQLite installation ID when a replacement Pod starts without a claim.
-The test then gives each of two teams a separate claim and checks the ID,
-Service address, flag and application behavior across two repairs, rollback
-to the previous repair and rollback to the starter. This exercises Kubernetes
-storage directly. Player activation through RSCTF needs its own runtime test.
+Run `python3 tools/ad-patch-rehearsal/test_kubernetes.py` on a disposable
+Kind host. It runs two teams, switches one team through two revisions and
+both rollback targets, and verifies fresh processes, checker results,
+independent team endpoints and the absence of PVCs.

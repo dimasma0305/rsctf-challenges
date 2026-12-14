@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 import runpy
 import signal
-import sqlite3
+import secrets
 import sys
 
 
@@ -32,20 +32,6 @@ class RehearsalServer(HTTPServer):
                 print(f"Exercise reload failed ({type(error).__name__}); keeping previous code",
                       file=sys.stderr, flush=True)
         return self.evaluate(value)
-
-
-def load_installation_id():
-    # Each service owns one row on its data volume. Overlapping revisions
-    # opening that volume must agree on the first committed identifier.
-    directory = Path(os.getenv("REHEARSAL_DATA_DIR", "/var/lib/rehearsal"))
-    db = sqlite3.connect(directory / "state.sqlite")
-    try:
-        with db:
-            db.execute("CREATE TABLE IF NOT EXISTS installation (id INTEGER PRIMARY KEY, marker TEXT NOT NULL)")
-            db.execute("INSERT OR IGNORE INTO installation VALUES (1, lower(hex(randomblob(16))))")
-            return db.execute("SELECT marker FROM installation WHERE id=1").fetchone()[0].encode("ascii")
-    finally:
-        db.close()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -94,7 +80,7 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     with RehearsalServer((os.getenv("BIND", "0.0.0.0"), int(os.getenv("PORT", "8080"))), Handler) as server:
-        server.installation_id = load_installation_id()
+        server.installation_id = secrets.token_hex(16).encode("ascii")
         server.evaluate = load_exercise()
         server.reload_requested = False
         signal.signal(signal.SIGHUP, server.request_reload)
