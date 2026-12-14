@@ -48,7 +48,7 @@ def build_images(root, name, cleanup):
 
 @contextmanager
 def forwarded(kubectl, team):
-    with subprocess.Popen([*kubectl, "port-forward", "--address=127.0.0.1", f"service/{team}", ":8080"],
+    with subprocess.Popen([*kubectl, "port-forward", "--address=127.0.0.1", f"pod/{team}", ":8080"],
                           stdout=subprocess.PIPE, text=True) as process:
         try:
             if not select.select([process.stdout], [], [], 30)[0]:
@@ -94,10 +94,12 @@ def check(root, cleanup):
 
     def deliver(team, flag):
         run(*kube, "exec", "-i", team, "--", "sh", "-ec", "cat > /flag", payload=flag)
+        if run(*kube, "exec", team, "--", "cat", "/flag") != flag:
+            raise AssertionError("current-round write was not confirmed")
 
     for team in ("team-one", "team-two"):
         create("Service", team, {"selector": {"team": team}, "ports": [{"port": 8080, "targetPort": 8080}]})
-    peer_flag = secrets.token_hex(24)
+    peer_flag = f"flag{{{secrets.token_hex(16)}}}"
     pod("team-two", "starter")
     deliver("team-two", peer_flag)
     service = run(*kube, "get", "svc/team-one", "-o", "jsonpath={.metadata.uid}/{.spec.clusterIP}")
@@ -110,13 +112,14 @@ def check(root, cleanup):
                 remove_pod("team-one")
             pod("team-one", version)
             run(*kube, "exec", "team-one", "--", "test", "!", "-s", "/flag")
-            flag = secrets.token_hex(24)
+            flag = f"flag{{{secrets.token_hex(16)}}}"
             deliver("team-one", flag)
             with forwarded(kube, "team-one") as port:
                 current = installation_id(port)
                 assert current not in seen and current != peer_id
                 seen.add(current)
-                assert verdict(checker, port, flag, round_number=step) == 0
+                result = verdict(checker, port, flag, round_number=step)
+                assert result == 0, f"team one, step {step}, image {version}, verdict {result}"
                 assert verdict(checker, port, peer_flag, round_number=step) == 1
                 for value in ([], None):
                     req = Request(f"http://127.0.0.1:{port}/evaluate", data=json.dumps(value).encode())
